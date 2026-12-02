@@ -4,18 +4,14 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   pages: write
-  id-token: write
 concurrency:
   group: geo-monitor-pages
   cancel-in-progress: false
 jobs:
   publish:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,9 +24,22 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - name: Check out the Pages publishing branch
+        uses: actions/checkout@v4
         with:
-          path: dist
-      - id: deploy
-        uses: actions/deploy-pages@v4
+          ref: gh-pages
+          path: pages-output
+      - name: Publish the tested dashboard
+        working-directory: pages-output
+        run: |
+          rsync --archive --delete --exclude='/.git' ../dist/ ./
+          touch .nojekyll
+          git add --all
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Publish dashboard from ${GITHUB_SHA}"
+            git push origin HEAD:gh-pages
+          fi
+      - name: Request the Pages build
+        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/pages/builds" --silent
+        env:
+          GH_TOKEN: ${{ github.token }}
