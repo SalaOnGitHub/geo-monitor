@@ -1,0 +1,9 @@
+project_id = "geo-monitor"
+
+[auth]
+site_url = "https://salaongithub.github.io/geo-monitor/"
+additional_redirect_urls = ["http://127.0.0.1:5173/"]
+enable_signup = false
+
+[functions.monitor]
+verify_jwt = false
