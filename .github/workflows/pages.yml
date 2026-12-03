@@ -32,7 +32,9 @@ jobs:
       - name: Publish the tested dashboard
         working-directory: pages-output
         run: |
-          rsync --archive --delete --exclude='/.git' ../dist/ ./
+          # Changes to a hashed entry URL often preserve the HTML's size and timestamp.
+          rsync --archive --checksum --delete --exclude='/.git' --filter='protect /assets/***' ../dist/ ./
+          cmp ../dist/index.html index.html
           touch .nojekyll
           git add --all
           if ! git diff --cached --quiet; then
