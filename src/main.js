@@ -100,7 +100,7 @@ function auth() {
   }
   modal(
     "Team-Login",
-    `<p>Du erhältst eine Anmelde-E-Mail an deine freigeschaltete Team-Adresse.</p><label>E-Mail-Adresse<input name="email" type="email" autocomplete="email" required></label><button class="primary">Code anfordern</button>`,
+    `<p>Du erhältst eine Anmelde-E-Mail an deine freigeschaltete Team-Adresse.</p><label>E-Mail-Adresse<input name="email" type="email" autocomplete="email" required></label><button class="primary">Anmelde-E-Mail anfordern</button>`,
     "login",
   );
 }
@@ -196,8 +196,8 @@ dialog.addEventListener("submit", async (e) => {
         });
         if (error) throw error;
         modal(
-          "Code eingeben",
-          `<p>Öffne den Link aus der Anmelde-E-Mail oder gib den enthaltenen Code ein.</p><input type="hidden" name="email" value="${esc(email)}"><label>Anmeldecode<input inputmode="numeric" name="code" autocomplete="one-time-code" pattern="[0-9]{6,10}" required></label><button class="primary">Anmelden</button>`,
+          "Anmelde-E-Mail versendet",
+          `<p>Öffne den Anmeldelink in deiner E-Mail. Falls die E-Mail einen Einmalcode enthält, kannst du ihn hier eingeben.</p><input type="hidden" name="email" value="${esc(email)}"><label>Anmeldecode<input inputmode="numeric" name="code" autocomplete="one-time-code" pattern="[0-9]{6,10}" required></label><button class="primary">Anmelden</button>`,
           "otp",
         );
         return;
