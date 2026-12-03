@@ -40,7 +40,8 @@ begin
  if (select count(*) from public.observations where day between '2026-03-28' and '2026-03-31')<>96 then raise exception 'Duplicate or missing jobs'; end if;
  if (select count(distinct slot) from public.observations where day between '2026-03-28' and '2026-03-31')<>24 then raise exception 'Incomplete rotation'; end if;
  select * into j from public.claim_jobs('2026-03-28') limit 1;
- if not public.reserve_query(j.id,j.lease,'serpkite',1000) then raise exception 'Reservation failed'; end if;
+ if public.reserve_query(j.id,j.lease,'serpkite',1000) then raise exception '1000-credit reservation accepted'; end if;
+ if not public.reserve_query(j.id,j.lease,'serpkite',999) then raise exception '999-credit reservation refused'; end if;
  if public.reserve_query(j.id,j.lease,'serpkite',1) then raise exception 'Duplicate reservation'; end if;
  select * into j from public.claim_jobs('2026-03-28') limit 1;
  if public.reserve_query(j.id,j.lease,'serpkite',1) then raise exception 'Budget exceeded'; end if;

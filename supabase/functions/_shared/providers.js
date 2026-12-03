@@ -5,6 +5,7 @@ export class MeasurementError extends Error {
   }
 }
 const sk = "https://api.serpkite.com/v1";
+const serpKiteMonthlyLimit = 999;
 const ap = "https://api.apify.com/v2";
 export async function fetchJSON(url, token, body, timeout = 14000) {
   const response = await fetch(url, {
@@ -140,12 +141,20 @@ export async function measure(job, prompt, env, reserve, request = fetchJSON) {
   if (!key) throw new MeasurementError("SerpKite-Zugang fehlt");
   const cost = job.engine === "gemini" ? 3 : 1;
   const account = await request(sk + "/account", key);
+  const keyLimit = account.key?.credit_limit;
+  const keyUsage = account.key?.credits_used_month;
+  if (!Number.isFinite(keyLimit) || keyLimit <= 0 || keyLimit > serpKiteMonthlyLimit)
+    throw new MeasurementError("SerpKite-Schlüssellimit auf maximal 999 Credits pro Monat setzen");
   if (
     account.plan !== "free" ||
     !Number.isFinite(account.balance) ||
     account.balance < cost ||
     !Number.isFinite(account.month?.credits) ||
-    account.month.credits + cost > 1000 ||
+    account.month.credits < 0 ||
+    account.month.credits + cost > serpKiteMonthlyLimit ||
+    !Number.isFinite(keyUsage) ||
+    keyUsage < 0 ||
+    keyUsage + cost > keyLimit ||
     !(await reserve("serpkite", cost))
   )
     throw new MeasurementError("SerpKite-Freikontingent nicht verfügbar");

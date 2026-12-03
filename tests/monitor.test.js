@@ -204,27 +204,56 @@ test("normalizers reject mismatched market, substituted engine, cached and inval
     ),
   );
 });
-test("paid or exhausted accounts and refused reservations never dispatch a measurement", async () => {
-  for (const a of [
-    { plan: "paid", balance: 100, month: { credits: 4 } },
-    { plan: "free", balance: 0, month: { credits: 0 } },
-    { plan: "free", balance: 100, month: { credits: 1000 } },
-    { plan: "free", balance: 500, month: { credits: 3 } },
+test("SerpKite checks the Free account, key ceiling and remaining budget before dispatch", async () => {
+  const account = {
+    plan: "free", balance: 100, month: { credits: 0 },
+    key: { credit_limit: 999, credits_used_month: 0 },
+  };
+  for (const override of [
+    { plan: "paid" }, { balance: 0 }, { month: { credits: 997 } },
+    { key: undefined }, { key: { credit_limit: null, credits_used_month: 0 } },
+    { key: { credit_limit: 1001, credits_used_month: 0 } },
+    { key: { credit_limit: 999, credits_used_month: 997 } },
+    { key: { credit_limit: 998, credits_used_month: 996 } },
+    { key: { credit_limit: 999 } },
   ]) {
-    const calls = [];
     await assert.rejects(
-      measure(
-        { engine: "gemini" },
-        "Frage",
-        () => "test",
-        async () => false,
-        async (u) => {
-          calls.push(u);
-          return a;
+      measure({ engine: "gemini" }, "Frage", () => "test",
+        async () => assert.fail("Invalid account reached reservation"),
+        async (url, key, body) => {
+          assert.equal(body, undefined);
+          return { ...account, ...override };
         },
       ),
+      /SerpKite-/,
     );
-    assert.equal(calls.length, 1);
+  }
+});
+test("SerpKite permits the last credits only when the full request fits and is reserved", async () => {
+  for (const [engine, used, cost] of [["google", 998, 1], ["gemini", 996, 3]]) {
+    const account = {
+      plan: "free", balance: cost, month: { credits: used },
+      key: { credit_limit: 999, credits_used_month: used },
+    };
+    const result = { request: { country: "at", language: "de" }, meta: { engine },
+      results: [{ position: 1, link: "https://drei.at" }], text: "Drei" };
+    for (const allow of [false, true]) {
+      let dispatched = 0;
+      const read = async (url, key, body) => {
+        if (!body) return account;
+        dispatched++;
+        return result;
+      };
+      const reservation = async (provider, units) => {
+        assert.equal(provider, "serpkite");
+        assert.equal(units, cost);
+        return allow;
+      };
+      const job = measure({ engine }, "Test", () => "test", reservation, read);
+      if (allow) await job;
+      else await assert.rejects(job, /SerpKite-/);
+      assert.equal(dispatched, allow ? 1 : 0);
+    }
   }
 });
 test("Perplexity submits only Sonar in AT, within a capped run on a free account", async () => {
