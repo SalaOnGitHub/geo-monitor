@@ -143,8 +143,8 @@ export async function measure(job, prompt, env, reserve, request = fetchJSON) {
   const account = await request(sk + "/account", key);
   const keyLimit = account.key?.credit_limit;
   const keyUsage = account.key?.credits_used_month;
-  if (!Number.isFinite(keyLimit) || keyLimit <= 0 || keyLimit > serpKiteMonthlyLimit)
-    throw new MeasurementError("SerpKite-Schlüssellimit auf maximal 999 Credits pro Monat setzen");
+  if (!Number.isFinite(keyLimit) || keyLimit <= 0)
+    throw new MeasurementError("SerpKite-Schlüssellimit fehlt oder ist ungültig");
   if (
     account.plan !== "free" ||
     !Number.isFinite(account.balance) ||
@@ -154,8 +154,8 @@ export async function measure(job, prompt, env, reserve, request = fetchJSON) {
     account.month.credits + cost > serpKiteMonthlyLimit ||
     !Number.isFinite(keyUsage) ||
     keyUsage < 0 ||
-    keyUsage + cost > keyLimit ||
-    !(await reserve("serpkite", cost))
+    keyUsage + cost > Math.min(keyLimit, serpKiteMonthlyLimit) ||
+    !(await reserve("serpkite", cost, Math.max(account.month.credits, keyUsage)))
   )
     throw new MeasurementError("SerpKite-Freikontingent nicht verfügbar");
   const options = { country: "at", language: "de" };

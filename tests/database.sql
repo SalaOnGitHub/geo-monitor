@@ -11,7 +11,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',true);
 do $$ begin
  if (select count(*) from public.questions)<>0 then raise exception 'Outsider sees panel'; end if;
- if has_function_privilege(current_user,'public.reserve_query(bigint,uuid,text,int)','EXECUTE') then raise exception 'Public quota writer'; end if;
+ if has_function_privilege(current_user,'public.reserve_query(bigint,uuid,text,int,numeric)','EXECUTE') then raise exception 'Public quota writer'; end if;
 end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
 do $$ begin
@@ -41,9 +41,10 @@ begin
  if (select count(distinct slot) from public.observations where day between '2026-03-28' and '2026-03-31')<>24 then raise exception 'Incomplete rotation'; end if;
  select * into j from public.claim_jobs('2026-03-28') limit 1;
  if public.reserve_query(j.id,j.lease,'serpkite',1000) then raise exception '1000-credit reservation accepted'; end if;
- if not public.reserve_query(j.id,j.lease,'serpkite',999) then raise exception '999-credit reservation refused'; end if;
+ if not public.reserve_query(j.id,j.lease,'serpkite',1,998) then raise exception 'Last credit refused'; end if;
  if public.reserve_query(j.id,j.lease,'serpkite',1) then raise exception 'Duplicate reservation'; end if;
  select * into j from public.claim_jobs('2026-03-28') limit 1;
+ if public.reserve_query(j.id,j.lease,'serpkite',1,998) then raise exception 'Stale provider reading reused last credit'; end if;
  if public.reserve_query(j.id,j.lease,'serpkite',1) then raise exception 'Budget exceeded'; end if;
  insert into public.reports(day,body) values ('2026-03-28','{}');
  if not public.claim_mail('2026-03-28') or public.claim_mail('2026-03-28') then raise exception 'Mail lease broken'; end if;

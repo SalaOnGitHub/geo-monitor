@@ -212,7 +212,7 @@ test("SerpKite checks the Free account, key ceiling and remaining budget before 
   for (const override of [
     { plan: "paid" }, { balance: 0 }, { month: { credits: 997 } },
     { key: undefined }, { key: { credit_limit: null, credits_used_month: 0 } },
-    { key: { credit_limit: 1001, credits_used_month: 0 } },
+    { key: { credit_limit: 1001, credits_used_month: 997 } },
     { key: { credit_limit: 999, credits_used_month: 997 } },
     { key: { credit_limit: 998, credits_used_month: 996 } },
     { key: { credit_limit: 999 } },
@@ -233,7 +233,7 @@ test("SerpKite permits the last credits only when the full request fits and is r
   for (const [engine, used, cost] of [["google", 998, 1], ["gemini", 996, 3]]) {
     const account = {
       plan: "free", balance: cost, month: { credits: used },
-      key: { credit_limit: 999, credits_used_month: used },
+      key: { credit_limit: 1001, credits_used_month: used },
     };
     const result = { request: { country: "at", language: "de" }, meta: { engine },
       results: [{ position: 1, link: "https://drei.at" }], text: "Drei" };
@@ -244,9 +244,10 @@ test("SerpKite permits the last credits only when the full request fits and is r
         dispatched++;
         return result;
       };
-      const reservation = async (provider, units) => {
+      const reservation = async (provider, units, observedUsage) => {
         assert.equal(provider, "serpkite");
         assert.equal(units, cost);
+        assert.equal(observedUsage, used);
         return allow;
       };
       const job = measure({ engine }, "Test", () => "test", reservation, read);

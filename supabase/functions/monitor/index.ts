@@ -26,13 +26,14 @@ async function runJob(job: any, request: typeof fetchJSON) {
     const { prompt } = await value(
       db.from("questions").select("prompt").eq("id", job.question_id).single(),
     );
-    const reserve = (provider: string, units: number) =>
+    const reserve = (provider: string, units: number, observedUsage = 0) =>
       value(
         db.rpc("reserve_query", {
           p_id: job.id,
           p_lease: job.lease,
           p_provider: provider,
           p_units: units,
+          p_observed_usage: observedUsage,
         }),
       );
     const measured = await measure(job, prompt, env, reserve, request);
